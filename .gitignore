@@ -1,0 +1,83 @@
+# --- AI / editor local state -------------------------------------------------
+.claude/
+.cursor/
+
+# --- build output (see Makefile: `make clean` removes build/) ----------------
+build/
+out/
+dist/
+
+# --- C/C++ artifacts (in case objects land outside build/) -------------------
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+*.d
+
+# --- macOS debug symbols -----------------------------------------------------
+*.dSYM/
+
+# --- macOS -------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# --- tooling / language servers ----------------------------------------------
+compile_commands.json
+.cache/
+.clangd/
+.ccls-cache/
+
+# --- profiling, sanitizers, coverage -----------------------------------------
+*.gcno
+*.gcda
+*.prof
+*.profraw
+perf.data*
+callgrind.out.*
+vgcore.*
+
+# --- crashes -----------------------------------------------------------------
+core
+core.*
+*.core
+
+# --- logs and temp files -----------------------------------------------------
+*.log
+*.tmp
+*.swp
+*~
+.#*
+
+# --- IDE / editor ------------------------------------------------------------
+.idea/
+*.sublime-project
+*.sublime-workspace
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# --- Xcode (if you add a wrapper project later) -------------------------------
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+xcuserdata/
+*.xcworkspace/*
+!*.xcworkspace/contents.xcworkspacedata
+DerivedData/
+
+# --- game assets (generated / imported, not hand-authored source) -------------
+assets/generated/
+*.import
+
+# --- secrets / local config ---------------------------------------------------
+.env
+.env.*
+!.env.example
