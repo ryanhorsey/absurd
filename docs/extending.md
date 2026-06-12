@@ -29,12 +29,15 @@ iteration order; only `update`-called systems may mutate state.
 
 ### Add a key
 1. Add the enum value in `platform/input.h`.
-2. Map the OS keycode in `translate_keycode` (`platform_macos.mm`).
+2. Map the OS keycode in each windowed backend: `translate_keycode`
+   (`platform_macos.mm`) and `translate_scancode` (`platform_sdl.cpp`).
 That's the whole change.
 
 ### Add a platform backend (Win32 / X11 / Wayland / web)
 Implement three functions in one new file and add a case to
-`Platform::create`:
+`Platform::create`. `platform_sdl.cpp` is the model to copy — it's the
+newest backend and shows the whole recipe end to end, including optional
+detection in the Makefile:
 * `pump` — translate native key events via `Input::on_key`, set
   `quit_requested` on window close.
 * `present` — get 32-bit RGBA pixels on screen: `StretchDIBits` (Win32),
@@ -98,7 +101,8 @@ have to undo.
 ### GPU rendering
 The escape hatch if CPU fill rate ever binds: keep the entire `raster`/`font`
 API and the framebuffer, and change only `present` to upload the buffer as a
-texture (Metal/`MTKView` on macOS). That converts the renderer's cost profile
+texture. The SDL backend already does exactly this (`SDL_UpdateTexture` into
+a streaming texture); a native version would be Metal/`MTKView` on macOS. That converts the renderer's cost profile
 from "CPU writes + CPU composite" to "CPU writes + one texture upload" and is
 typically enough for any 2D game. Full GPU rasterization (geometry in vertex
 buffers) is a rewrite of `gfx/`, not an extension — by then you've outgrown

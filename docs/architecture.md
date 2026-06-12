@@ -25,7 +25,7 @@ explains how the pieces fit and why the seams are where they are.
                          │ three virtual calls: pump/present/now
                  ┌───────┴─────────────────────────────────┐
                  │        PLATFORM (one per OS)            │
-                 │   macOS/Cocoa        headless/synthetic │
+                 │ macOS/Cocoa · SDL3 · headless/synthetic │
                  └─────────────────────────────────────────┘
 ```
 
@@ -53,12 +53,23 @@ shaped exactly this way.
 
 ## The decisions, and why
 
-### Zero dependencies
+### Zero required dependencies
 The reference machine had `clang++` and `make` and nothing else — no CMake, no
 SDL. Rather than treating that as an obstacle, it became the design rule:
 *if the engine does it, the repository explains it.* Consequences ripple
 everywhere: software rendering (no OpenGL), a hand-drawn bitmap font (no
 FreeType), a stored-block PNG writer (no zlib), a plain Makefile (no CMake).
+
+The rule was later amended — deliberately, not eroded. An **SDL3 backend**
+exists as the portability path, but it is *detected, never required*: the
+Makefile compiles it only if `pkg-config` finds SDL3, and without it the
+build is byte-for-byte the zero-dependency build. The amendment is honest
+about what the original rule was for: "from scratch" was a teaching
+constraint, and it did its job — the Cocoa backend proves the seam can be
+implemented by hand. What it should not do is force re-deriving window code
+per OS forever. So the dependency is opt-in, sits entirely below the
+platform seam, and changes nothing the repository explains: every line above
+`Platform` is still ours.
 
 ### Software rendering
 The renderer is a CPU loop writing RGBA bytes into a `std::vector`. Chosen

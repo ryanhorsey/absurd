@@ -458,6 +458,8 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--headless")) {
             cfg.platform.headless = true;
             opts.autopilot = true;
+        } else if (!std::strcmp(argv[i], "--sdl")) {
+            cfg.platform.use_sdl = true;
         } else if (!std::strcmp(argv[i], "--title")) {
             opts.autopilot = false; // stay on the title screen (after --headless)
         } else if (!std::strcmp(argv[i], "--frames") && i + 1 < argc) {
@@ -470,8 +472,8 @@ int main(int argc, char** argv) {
             absurd::log::set_level(LogLevel::Debug);
         } else {
             std::fprintf(stderr,
-                         "usage: %s [--headless] [--frames N] [--shot-every N] "
-                         "[--shot-dir DIR] [--verbose]\n",
+                         "usage: %s [--headless] [--sdl] [--frames N] "
+                         "[--shot-every N] [--shot-dir DIR] [--verbose]\n",
                          argv[0]);
             return 2;
         }

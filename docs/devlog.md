@@ -105,6 +105,52 @@ Asteroids, one file, every subsystem exercised. Notable choices:
   first capture. The windowed build was smoke-tested for 3 s (launch, run
   loop, terminate cleanly).
 
+## 8. The SDL backend: amending zero-dependencies (2026-06-12)
+
+Two days in, the first post-1.0 change — and it's the rule from §1 getting
+amended. An **SDL3 backend** now sits beside the Cocoa one. The reasoning:
+"from scratch" was a teaching constraint and it taught (the Cocoa backend
+exists, works, and is documented); what it shouldn't do is force re-deriving
+window code per OS forever. SDL is the acknowledgment that the platform seam
+was designed to be *replaceable*, and the cheapest proof is replacing it.
+
+The decisions:
+
+* **Optional, detected, never required.** `pkg-config --exists sdl3` in the
+  Makefile; found → compile `platform_sdl.cpp` and define `ABSURD_HAS_SDL`,
+  not found → byte-for-byte the zero-dependency build. Verified both ways
+  (this machine had no SDL when the work started, which made the "without"
+  path the default test).
+* **`--sdl` opts in at runtime; Cocoa stays the macOS default.** And `--sdl`
+  on a non-SDL binary fails with an explicit error instead of silently
+  falling back — a quiet fallback "works" right up until you wonder why your
+  SDL-side fix changes nothing.
+* **Scancodes, not keycodes** for the key table — physical position, so WASD
+  survives AZERTY. Same reasoning as the Cocoa backend's positional
+  `kVK_ANSI_*` codes; the two translation tables are structurally identical.
+* **Present = `SDL_PIXELFORMAT_RGBA32` streaming texture.** The `32` suffix
+  means byte-order (R,G,B,A in memory on any endianness) — exactly `Color`'s
+  layout, so no swizzling. Its cousin `ABGR8888` is the same format *only* on
+  little-endian; reaching for it would have worked on this machine and broken
+  on a big-endian one, the classic latent bug. `SDL_UpdateTexture` copies
+  synchronously = the same redraw safety `CFDataCreate` buys in Cocoa.
+* **Vsync off** — the loop already paces with a sleep; one pacing mechanism
+  owned by the loop, not two that fight.
+
+One real bug, and it was in the *build*, not the backend: after installing
+SDL, `make` rebuilt `platform_sdl.cpp` but not `platform.cpp` — its object
+was up-to-date by timestamp and made no SDL build, so the factory still had
+the no-SDL `#else` branch, and the freshly built binary printed "built
+without SDL3". Plain make tracks file changes, not *flag* changes. Fix: a
+stamp file (`build/.sdl-on` / `.sdl-off`) recording the detection result,
+which every engine object depends on — flip the result, everything rebuilds.
+Smoke-tested windowed for 3 s (`--sdl --frames 180`: 60 fps pacing, clean
+shutdown); `make test` and `make shots` unchanged in both build flavors.
+
+The measure of the seam: the SDL backend is *shorter* than the Cocoa one,
+with no equivalent of the "don't let AppKit own the loop" dance. The Cocoa
+backend explains how platforms work; the SDL backend is how you stop caring.
+
 ## Where it ended up
 
 ~1,600 lines of engine, ~480 of demo, ~230 of tests, zero dependencies,

@@ -13,9 +13,10 @@ virtual f64  now() = 0;                 // monotonic seconds
 
 Everything above it — renderer, ECS, font, game loop, screenshots — is
 portable C++ with no OS includes. Porting Absurd means implementing these
-three calls; the macOS backend does it in ~200 lines, and Win32 or X11+shm
-ports would be similar. Backend choice is **runtime** (`--headless` flag),
-not a build flavor: one binary plays windowed and runs in CI.
+three calls; the macOS backend does it in ~200 lines, the SDL backend in
+fewer, and Win32 or X11+shm ports would be similar. Backend choice is
+**runtime** (`--headless` and `--sdl` flags), not a build flavor: one binary
+plays windowed and runs in CI.
 
 ## Input: snapshot, not events
 
@@ -45,6 +46,59 @@ The only Objective-C++ in the repo. The notable choices:
 * **Keyboard via virtual key codes** (`kVK_ANSI_*` values, stable since
   Carbon) rather than characters — layout-independent and no dead-key
   surprises.
+
+## The SDL backend (`platform_sdl.cpp`): the portability amendment
+
+SDL (Simple DirectMedia Layer) is a library that does what our platform
+layer does — windows, input, presentation — but for every OS at once. Absurd
+targets **SDL3**, the current major version. This backend was added after
+the engine was complete, and the order matters: having written a platform
+backend from scratch first, you can read SDL as "the Cocoa backend,
+generalized" rather than as magic.
+
+The decisions, and why:
+
+* **Optional, detected, never required.** The Makefile compiles this backend
+  only if `pkg-config` finds SDL3; otherwise the build is exactly the
+  zero-dependency build. The from-scratch constraint was a *teaching* rule,
+  and it taught; SDL is the acknowledgment that real portability is not worth
+  re-deriving per OS. (Honest accounting: opting in costs two tools —
+  `brew install sdl3 pkgconf`.)
+* **Cocoa stays the macOS default; `--sdl` opts in.** The hand-written
+  backend is the one this repo teaches, so it remains the showcase. And if
+  the binary was built *without* SDL, `--sdl` fails with an explicit error
+  rather than silently falling back — you asked for something specific and
+  didn't get it; a quiet fallback would "work" until you wondered why an
+  SDL-side fix changed nothing.
+* **Present = streaming texture.** A `SDL_TEXTUREACCESS_STREAMING` texture
+  ("CPU rewrites this every frame" — the whole engine in one flag) at
+  framebuffer resolution; `present` is `SDL_UpdateTexture` + draw stretched
+  to the window. The pixel format is `SDL_PIXELFORMAT_RGBA32`, SDL's
+  *byte-order* format — R,G,B,A in memory regardless of endianness, exactly
+  the engine's `Color` layout, so the upload needs no swizzling. (Its
+  fixed-order cousin `ABGR8888` only matches on little-endian; the `32`
+  suffix is the one that means "bytes in this order".) `SDL_UpdateTexture`
+  copies synchronously — the same safety the Cocoa backend buys with
+  `CFDataCreate` — and nearest-neighbor scale mode keeps integer-scaled
+  pixels sharp. This is, incidentally, the "GPU texture upload" escape hatch
+  from `extending.md` made real: the renderer didn't change, only `present`.
+* **Keyboard via scancodes, not keycodes.** A scancode is the physical key
+  position; a keycode is the character it types. WASD must stay under the
+  same fingers on an AZERTY layout, so movement keys want scancodes — the
+  same reasoning that picked positional `kVK_ANSI_*` codes in the Cocoa
+  backend. The translation table is a ~45-case switch, structurally identical
+  to the Cocoa one.
+* **Vsync stays off.** The engine already paces frames with a sleep, and the
+  Cocoa present doesn't block either. One pacing mechanism, owned by the
+  loop, identical across backends — not two that fight.
+* **Clock:** `SDL_GetTicksNS()` (nanosecond monotonic ticks), anchored at
+  construction, mirroring `CACurrentMediaTime()` in the Cocoa backend.
+
+What SDL makes *easy* is the measure of what the platform seam was hiding:
+`pump` needs no "keep AppKit from owning the loop" dance (SDL was built for
+game-owned loops), and the same file would run on Windows and Linux
+unchanged. That's the trade in one sentence: the Cocoa backend explains how
+platforms work; the SDL backend is how you stop caring.
 
 ## The headless backend: determinism as a feature
 

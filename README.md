@@ -4,11 +4,17 @@ A 2D game engine written from scratch in C++20 — and the documentation of how
 and why. The name is a nod to Unreal: where Unreal is a million lines you'll
 never read, Absurd is a few thousand you can read in an afternoon.
 
-**Zero dependencies.** No SDL, no GLFW, no OpenGL, no stb, no zlib, no CMake.
-The build needs `clang++` and `make`; the engine needs the OS's window system
-(Cocoa on macOS) and nothing else. Even the PNG screenshots are encoded by
-hand. This is a deliberate constraint, not an accident: every behavior of the
-engine is explained by code in this repository.
+**Zero required dependencies.** No GLFW, no OpenGL, no stb, no zlib, no
+CMake. The build needs `clang++` and `make`; the engine needs the OS's window
+system (Cocoa on macOS) and nothing else. Even the PNG screenshots are
+encoded by hand. This is a deliberate constraint, not an accident: every
+behavior of the engine is explained by code in this repository.
+
+The one amendment: an **optional SDL3 backend** exists as the portability
+path. If `pkg-config` finds SDL3 it's compiled in (run with `--sdl`);
+if not, the build is byte-for-byte the zero-dependency build. Why both
+backends exist — and why from-scratch came first — is in
+[`docs/platform-and-loop.md`](docs/platform-and-loop.md).
 
 ![title screen](build/title.png)
 
@@ -19,6 +25,9 @@ make          # build engine + demo + tests
 make run      # play Asteroids in a window
 make test     # run the unit tests
 make shots    # headless run: dumps gameplay PNGs into build/
+
+# optional: the SDL3 backend (auto-detected at build time)
+brew install sdl3 pkgconf && make && build/asteroids --sdl
 ```
 
 Demo controls: **arrows/WASD** to steer and thrust, **Space** to fire,
@@ -32,7 +41,7 @@ Demo controls: **arrows/WASD** to steer and thrust, **Space** to fire,
 | Math | `engine/math/` | `Vec2`, `Rect`, deterministic xorshift RNG |
 | Renderer | `engine/gfx/` | CPU rasterizer: lines, circles, triangles, polygons, alpha blending, embedded 5×7 bitmap font, from-scratch PNG writer |
 | ECS | `engine/ecs/` | sparse-set entity-component registry with generational handles |
-| Platform | `engine/platform/` | keyboard input + window/present/clock; Cocoa backend and a deterministic headless backend |
+| Platform | `engine/platform/` | keyboard input + window/present/clock; Cocoa backend, optional SDL3 backend, and a deterministic headless backend |
 | Loop | `engine/engine.cpp` | fixed-timestep update, variable render, frame pacing |
 | Demo | `demo/asteroids.cpp` | complete Asteroids game in one file |
 
@@ -50,8 +59,8 @@ internals — or build their own:
   sets work, why generational IDs kill dangling-handle bugs, and the
   trade-offs vs. archetype ECS designs.
 * [`docs/platform-and-loop.md`](docs/platform-and-loop.md) — the three-call
-  platform seam, the Cocoa backend, headless determinism, and the fixed
-  timestep explained from first principles.
+  platform seam, the Cocoa and SDL backends, headless determinism, and the
+  fixed timestep explained from first principles.
 * [`docs/devlog.md`](docs/devlog.md) — chronological build log, including the
   bugs found and the decisions that changed along the way.
 * [`docs/extending.md`](docs/extending.md) — recipes: add a component/system,

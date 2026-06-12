@@ -38,6 +38,18 @@ ifeq ($(UNAME),Darwin)
   ENGINE_MM += engine/platform/platform_macos.mm
 endif
 
+# --- optional SDL3 backend ----------------------------------------------------
+# Detected, never required: if pkg-config can find SDL3, the SDL backend is
+# compiled in (and ABSURD_HAS_SDL defined so platform.cpp wires it up);
+# otherwise this block is inert and the build is exactly the zero-dependency
+# build described in the README. Opt in at runtime with --sdl.
+HAS_SDL := $(shell pkg-config --exists sdl3 2>/dev/null && echo yes)
+ifeq ($(HAS_SDL),yes)
+  CXXFLAGS   += -DABSURD_HAS_SDL $(shell pkg-config --cflags sdl3)
+  LDFLAGS    += $(shell pkg-config --libs sdl3)
+  ENGINE_CPP += engine/platform/platform_sdl.cpp
+endif
+
 ENGINE_OBJ := $(ENGINE_CPP:%.cpp=$(BUILD)/%.o) $(ENGINE_MM:%.mm=$(BUILD)/%.o)
 
 LIB := $(BUILD)/libabsurd.a
@@ -82,3 +94,15 @@ clean:
 # auto-generated .d files — every object depends on all headers.
 HEADERS := $(shell find engine -name '*.h')
 $(ENGINE_OBJ): $(HEADERS)
+
+# Make tracks file timestamps, not flag changes — so installing (or removing)
+# SDL between builds would otherwise leave stale objects compiled with the
+# old ABSURD_HAS_SDL setting (found the hard way: platform.o kept its no-SDL
+# factory after SDL was installed). Record the detection result in a stamp
+# file every object depends on; when the result flips, everything rebuilds.
+SDL_STAMP := $(BUILD)/.sdl-$(if $(HAS_SDL),on,off)
+$(SDL_STAMP):
+	@mkdir -p $(BUILD)
+	@rm -f $(BUILD)/.sdl-on $(BUILD)/.sdl-off
+	@touch $@
+$(ENGINE_OBJ): $(SDL_STAMP)
